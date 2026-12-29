@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-navy: #172554;
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-canvas: #f8fafc;
+}
+
+body {
+  @apply bg-canvas text-slate-900 antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

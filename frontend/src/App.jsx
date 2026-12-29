@@ -1,0 +1,42 @@
+import { Navigate, Route, Routes } from 'react-router';
+import { ROLES, homePathFor } from './constants/roles.js';
+import { useAuth } from './contexts/AuthContext.jsx';
+import AppLayout from './layouts/AppLayout.jsx';
+import AdminHomePage from './pages/admin/AdminHomePage.jsx';
+import ChangePasswordPage from './pages/auth/ChangePasswordPage.jsx';
+import LoginPage from './pages/auth/LoginPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+import StudentHomePage from './pages/student/StudentHomePage.jsx';
+import TeacherHomePage from './pages/teacher/TeacherHomePage.jsx';
+import ProtectedRoute from './routes/ProtectedRoute.jsx';
+import RoleRoute from './routes/RoleRoute.jsx';
+
+function HomeRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={homePathFor(user.account.role)} replace />;
+}
+
+// These guards only decide what to show. The backend checks every request itself.
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route element={<AppLayout />}>
+          <Route index element={<HomeRedirect />} />
+          <Route element={<RoleRoute role={ROLES.ADMIN} />}>
+            <Route path="/admin" element={<AdminHomePage />} />
+          </Route>
+          <Route element={<RoleRoute role={ROLES.TEACHER} />}>
+            <Route path="/teacher" element={<TeacherHomePage />} />
+          </Route>
+          <Route element={<RoleRoute role={ROLES.STUDENT} />}>
+            <Route path="/student" element={<StudentHomePage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}

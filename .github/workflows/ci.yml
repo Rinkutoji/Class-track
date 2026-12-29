@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'phase-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Every password and key below belongs to a throwaway database that exists only during one run.
+env:
+  DB_USERNAME: root
+  DB_PASSWORD: ci-only-password
+  MYSQL_PWD: ci-only-password
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/classtrack_test
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Create test database
+        run: >-
+          mysql -h 127.0.0.1 -uroot
+          -e "CREATE DATABASE classtrack_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci"
+
+      - name: Run backend tests
+        working-directory: backend
+        run: mvn -B test
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  # Real browser, real API, real database.
+  end-to-end:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/classtrack
+      JWT_SECRET: ci-only-signing-key-0123456789-0123456789
+      ADMIN_USERNAME: admin
+      ADMIN_INITIAL_PASSWORD: Ci-only-admin-passw0rd
+      DEMO_PASSWORD: Ci-only-demo-passw0rd
+      COOKIE_SECURE: 'false'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Create database
+        run: >-
+          mysql -h 127.0.0.1 -uroot
+          -e "CREATE DATABASE classtrack CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci"
+
+      - name: Build and start the backend
+        working-directory: backend
+        run: |
+          mvn -B -q -DskipTests package
+          nohup java -jar target/classtrack-backend-*.jar --spring.profiles.active=demo > backend.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://localhost:8080/v3/api-docs > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          cat backend.log
+          exit 1
+
+      - name: Run browser tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Backend log
+        if: failure()
+        run: cat backend/backend.log
