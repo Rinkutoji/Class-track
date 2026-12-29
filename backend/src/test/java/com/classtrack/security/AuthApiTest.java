@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -47,6 +48,7 @@ class AuthApiTest {
     @Autowired private MockMvc mvc;
     @Autowired private TestData data;
     @Autowired private JwtEncoder encoder;
+    @Autowired private JdbcTemplate jdbc;
 
     private String address;
 
@@ -156,21 +158,54 @@ class AuthApiTest {
     }
 
     @Test
-    void refreshRotatesAndReuseEndsEverySession() throws Exception {
+    void refreshRotatesAndLateReuseEndsEverySession() throws Exception {
         User user = data.user(Role.TEACHER);
         Cookie first = refreshCookie(user);
 
-        Cookie second = mvc.perform(refresh(first))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
-                .andReturn().getResponse().getCookie(COOKIE);
+        Cookie second = rotate(first);
         assertThat(second.getValue()).isNotEqualTo(first.getValue());
+        letTheGracePeriodPass(user);
 
         // Someone replays the used token: the new one must stop working too.
         mvc.perform(refresh(first))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("SESSION_EXPIRED"));
         mvc.perform(refresh(second)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aLostRefreshResponseDoesNotSignTheUserOut() throws Exception {
+        Cookie first = refreshCookie(data.user(Role.TEACHER));
+
+        rotate(first); // the browser never received this answer
+        Cookie retried = rotate(first);
+        Cookie again = rotate(first);
+
+        assertThat(again.getValue()).isNotEqualTo(retried.getValue());
+        rotate(again);
+    }
+
+    @Test
+    void anOlderTokenCannotUndoLogout() throws Exception {
+        Cookie first = refreshCookie(data.user(Role.STUDENT));
+        Cookie second = rotate(first);
+
+        mvc.perform(post("/api/v1/auth/logout").header("X-Requested-With", "ClassTrack").cookie(second))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(refresh(first)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anotherDeviceAfterAPasswordChangeDoesNotEndTheNewSession() throws Exception {
+        User user = data.user(Role.TEACHER);
+        Cookie otherDevice = refreshCookie(user);
+        Cookie newSession = changePassword(accessToken(user), TestData.PASSWORD, "Another-passw0rd")
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie(COOKIE);
+
+        mvc.perform(refresh(otherDevice)).andExpect(status().isUnauthorized());
+        rotate(newSession);
     }
 
     @Test
@@ -265,6 +300,19 @@ class AuthApiTest {
     private Cookie refreshCookie(User user) throws Exception {
         return login(user.getUsername(), TestData.PASSWORD)
                 .andExpect(status().isOk()).andReturn().getResponse().getCookie(COOKIE);
+    }
+
+    private Cookie rotate(Cookie cookie) throws Exception {
+        return mvc.perform(refresh(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andReturn().getResponse().getCookie(COOKIE);
+    }
+
+    /** Moves past revocations into the past instead of making the test sleep. */
+    private void letTheGracePeriodPass(User user) {
+        jdbc.update("update refresh_tokens set revoked_at = timestampadd(minute, -1, revoked_at) "
+                + "where user_id = ? and revoked_at is not null", user.getId());
     }
 
     private static MockHttpServletRequestBuilder refresh(Cookie cookie) {

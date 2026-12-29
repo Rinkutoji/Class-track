@@ -25,6 +25,18 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "replaced_by_id")
+    private RefreshToken replacedBy;
+
+    public RefreshToken getReplacedBy() {
+        return replacedBy;
+    }
+
+    public void setReplacedBy(RefreshToken replacedBy) {
+        this.replacedBy = replacedBy;
+    }
+
     public User getUser() {
         return user;
     }

@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
@@ -23,7 +24,7 @@ import java.util.HexFormat;
 
 /**
  * Refresh tokens are random strings. Only their SHA-256 hash is stored, so a copy of
- * the database cannot be used to sign in. Each token works once.
+ * the database cannot be used to sign in. Each token is swapped for a new one when used.
  */
 @Service
 public class RefreshTokenService {
@@ -32,6 +33,11 @@ public class RefreshTokenService {
 
     public record Rotation(User user, String newToken) {
     }
+
+    private record Created(RefreshToken token, String raw) {
+    }
+
+    private static final Duration REPLAY_GRACE = Duration.ofSeconds(10);
 
     private final RefreshTokenRepository tokens;
     private final SecurityProperties properties;
@@ -46,6 +52,51 @@ public class RefreshTokenService {
 
     @Transactional
     public String issue(User user) {
+        return create(user).raw();
+    }
+
+    /**
+     * Swaps a token for a new one.
+     *
+     * <p>A swapped token can come back for an innocent reason: the page was reloaded or
+     * the connection dropped before the new cookie arrived. That is accepted for a few
+     * seconds. After that, two parties hold the token, so every session of the user ends.
+     * noRollbackFor keeps that revocation.
+     */
+    @Transactional(noRollbackFor = SessionExpiredException.class)
+    public Rotation rotate(String raw) {
+        RefreshToken token = tokens.findForUpdate(hash(raw)).orElseThrow(SessionExpiredException::new);
+        User user = token.getUser();
+        if (!token.getExpiresAt().isAfter(now()) || user.getStatus() != ActiveStatus.ACTIVE) {
+            throw new SessionExpiredException();
+        }
+
+        if (token.getRevokedAt() == null) {
+            Created next = create(user);
+            token.setRevokedAt(now());
+            token.setReplacedBy(next.token());
+            return new Rotation(user, next.raw());
+        }
+
+        RefreshToken successor = token.getReplacedBy();
+        if (successor == null) {
+            // Ended by logout or a password change. Nothing suspicious.
+            throw new SessionExpiredException();
+        }
+        if (successor.getRevokedAt() == null && token.getRevokedAt().plus(REPLAY_GRACE).isAfter(now())) {
+            // Replace the token that probably never reached the browser.
+            Created next = create(user);
+            successor.setRevokedAt(now());
+            successor.setReplacedBy(next.token());
+            token.setReplacedBy(next.token());
+            return new Rotation(user, next.raw());
+        }
+        log.warn("Used refresh token presented again for user id {}", user.getId());
+        revokeAll(user.getId());
+        throw new SessionExpiredException();
+    }
+
+    private Created create(User user) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -54,29 +105,7 @@ public class RefreshTokenService {
         token.setUser(user);
         token.setTokenHash(hash(raw));
         token.setExpiresAt(now().plus(properties.refreshTokenTtl()));
-        tokens.save(token);
-        return raw;
-    }
-
-    /**
-     * Swaps a token for a new one. A token that was already used means two parties hold
-     * it, so every session of that user ends. noRollbackFor keeps that revocation.
-     */
-    @Transactional(noRollbackFor = SessionExpiredException.class)
-    public Rotation rotate(String raw) {
-        RefreshToken token = tokens.findForUpdate(hash(raw)).orElseThrow(SessionExpiredException::new);
-        User user = token.getUser();
-        if (token.getRevokedAt() != null) {
-            log.warn("Used refresh token presented again for user id {}", user.getId());
-            revokeAll(user.getId());
-            throw new SessionExpiredException();
-        }
-        if (!token.getExpiresAt().isAfter(now()) || user.getStatus() != ActiveStatus.ACTIVE) {
-            token.setRevokedAt(now());
-            throw new SessionExpiredException();
-        }
-        token.setRevokedAt(now());
-        return new Rotation(user, issue(user));
+        return new Created(tokens.save(token), raw);
     }
 
     @Transactional
