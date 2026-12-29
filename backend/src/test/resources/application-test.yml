@@ -3,3 +3,12 @@ spring:
     url: ${TEST_DB_URL:jdbc:mysql://localhost:3306/classtrack_test}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+
+app:
+  security:
+    # Used by tests only. It protects nothing.
+    jwt-secret: test-only-signing-key-not-used-anywhere-else
+    cookie-secure: false
+  bootstrap:
+    admin-username: ""
+    admin-initial-password: ""

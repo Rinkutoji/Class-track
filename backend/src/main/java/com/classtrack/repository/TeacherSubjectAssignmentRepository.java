@@ -9,4 +9,6 @@ public interface TeacherSubjectAssignmentRepository extends JpaRepository<Teache
     List<TeacherSubjectAssignment> findByTeacherIdAndEndedOnIsNull(Long teacherId);
 
     boolean existsByClassSubjectIdAndTeacherIdAndEndedOnIsNull(Long classSubjectId, Long teacherId);
+
+    boolean existsByClassSubjectSchoolClassIdAndTeacherIdAndEndedOnIsNull(Long classId, Long teacherId);
 }
