@@ -5,6 +5,8 @@ import com.classtrack.entity.enums.Role;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -18,4 +20,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByRole(Role role);
 
     Page<User> findByRole(Role role, Pageable pageable);
+
+    /**
+     * Locks the account row until the transaction ends and returns the current password
+     * hash. Sign in, refresh, sign out and password change all take this lock first, so
+     * none of them can slip a new session past another. Use with READ_COMMITTED.
+     */
+    @Query(value = "select password_hash from users where id = :id for update", nativeQuery = true)
+    Optional<String> lockForSessionChange(@Param("id") Long id);
 }

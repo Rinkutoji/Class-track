@@ -1,4 +1,4 @@
-import { api, setSession, withSessionLock } from './apiClient.js';
+import { api, renewSession, setSession, withSessionLock } from './apiClient.js';
 
 function startSession({ data }) {
   setSession(data.data);
@@ -10,7 +10,12 @@ export function login(username, password) {
 }
 
 export async function changePassword(currentPassword, newPassword) {
-  return startSession(await api.post('/auth/change-password', { currentPassword, newPassword }));
+  // Refresh first: the session lock cannot be taken twice, so a refresh must not be
+  // needed while this call holds it (hence "retried").
+  await renewSession();
+  return withSessionLock(async () =>
+    startSession(await api.post('/auth/change-password', { currentPassword, newPassword }, { retried: true })),
+  );
 }
 
 export function logout() {

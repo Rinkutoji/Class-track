@@ -5,7 +5,11 @@ import tailwindcss from '@tailwindcss/vite';
 // The browser only talks to this server, which forwards /api to Spring Boot.
 // Same origin means no CORS setup and the refresh cookie works as in production.
 const proxy = {
-  '/api': { target: process.env.API_PROXY_TARGET || 'http://localhost:8080', changeOrigin: false },
+  '/api': {
+    target: process.env.API_PROXY_TARGET || 'http://localhost:8080',
+    changeOrigin: false,
+    xfwd: true, // passes the client's address on, for FORWARD_HEADERS_STRATEGY=native
+  },
 };
 
 export default defineConfig({

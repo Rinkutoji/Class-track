@@ -21,6 +21,7 @@ import com.classtrack.security.LoginAttemptLimiter;
 import com.classtrack.security.SecurityProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -57,7 +58,7 @@ public class AuthService {
         this.dummyHash = passwords.encode(UUID.randomUUID().toString());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Session login(LoginRequest request, String address) {
         limiter.attempt(request.username(), address);
         User user = users.findByUsername(request.username()).orElse(null);
@@ -67,10 +68,14 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         limiter.succeeded(request.username(), address);
+        // The password may have been changed while BCrypt was running.
+        if (!users.lockForSessionChange(user.getId()).map(user.getPasswordHash()::equals).orElse(false)) {
+            throw new InvalidCredentialsException();
+        }
         return session(user, refreshTokens.issue(user));
     }
 
-    @Transactional(noRollbackFor = SessionExpiredException.class)
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = SessionExpiredException.class)
     public Session refresh(String refreshToken) {
         RefreshTokenService.Rotation rotation = refreshTokens.rotate(refreshToken);
         return session(rotation.user(), rotation.newToken());
@@ -81,9 +86,10 @@ public class AuthService {
     }
 
     /** Ends every session of the account and starts a fresh one for this device. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Session changePassword(CurrentUser current, ChangePasswordRequest request, String address) {
         limiter.attempt(current.username(), address);
+        users.lockForSessionChange(current.id());
         User user = users.findById(current.id()).orElseThrow(SessionExpiredException::new);
         if (!matches(request.currentPassword(), user.getPasswordHash())) {
             // Not a 401: the user is signed in, only the typed password is wrong.

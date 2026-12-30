@@ -2,10 +2,8 @@ package com.classtrack.repository;
 
 import com.classtrack.entity.RefreshToken;
 import org.springframework.data.jpa.repository.JpaRepository;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.Lock;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,8 +13,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     List<RefreshToken> findByUserIdAndRevokedAtIsNull(Long userId);
 
-    /** Locks the row so that two requests cannot rotate the same token. */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from RefreshToken t where t.tokenHash = :hash")
-    Optional<RefreshToken> findForUpdate(@Param("hash") String hash);
+    /** Reads only the id, so the token itself is loaded fresh after the user is locked. */
+    @Query("select t.user.id from RefreshToken t where t.tokenHash = :hash")
+    Optional<Long> findUserIdByTokenHash(@Param("hash") String hash);
 }

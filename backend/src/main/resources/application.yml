@@ -22,6 +22,10 @@ spring:
 
 server:
   port: 8080
+  # Behind a reverse proxy set this to "native", otherwise every user appears to come from
+  # the proxy's address and shares one attempt limit. Keep "none" when clients connect
+  # directly, or they could fake their address.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
 app:
   # School time zone, used for "today" rules such as late reports.
@@ -36,7 +40,8 @@ app:
     # Comma separated. Leave empty when the frontend is served from the same origin.
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
     max-failed-logins: 5
-    max-failed-logins-per-address: 30
+    # A whole school may share one public address.
+    max-failed-logins-per-address: 100
     lock-duration: 15m
   bootstrap:
     # Creates the first ADMIN when none exists.

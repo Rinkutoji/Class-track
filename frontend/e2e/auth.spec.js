@@ -58,6 +58,19 @@ test('two tabs can restore the session at the same time', async ({ page, context
   await expect(heading(second, 'Teacher home')).toBeVisible();
 });
 
+test('signing out in one tab signs out the others', async ({ page, context }) => {
+  await page.goto('/');
+  await signIn(page, 'teacher1', DEMO_PASSWORD);
+  await expect(heading(page, 'Teacher home')).toBeVisible();
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(heading(second, 'Teacher home')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await expect(heading(second, 'Sign in')).toBeVisible();
+});
+
 test('first administrator must change the password', async ({ page }) => {
   await page.goto('/');
   await signIn(page, ADMIN_USERNAME, ADMIN_INITIAL_PASSWORD);

@@ -108,6 +108,29 @@ describe('protected pages', () => {
     expect(await screen.findByRole('heading', { name: 'Administrator home' })).toBeInTheDocument();
   });
 
+  it('does not send the next user to the previous page', async () => {
+    fakeApi({
+      'POST /auth/refresh': signedOut,
+      'POST /auth/login': () => ok(session('TEACHER')),
+    });
+
+    await signIn(open('/student'));
+
+    expect(await screen.findByRole('heading', { name: 'Teacher home' })).toBeInTheDocument();
+  });
+
+  it('follows a sign out made in another tab', async () => {
+    fakeApi({ 'POST /auth/refresh': () => ok(session('ADMIN')) });
+    open('/admin');
+    await screen.findByRole('heading', { name: 'Administrator home' });
+
+    const otherTab = new BroadcastChannel('classtrack-session');
+    otherTab.postMessage('signed-out');
+
+    expect(await screen.findByText('You signed out in another tab.')).toBeInTheDocument();
+    otherTab.close();
+  });
+
   it('keeps the user signed in and says so when sign out fails', async () => {
     fakeApi({
       'POST /auth/refresh': () => ok(session('ADMIN')),

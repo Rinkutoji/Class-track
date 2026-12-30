@@ -28,6 +28,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -194,6 +198,41 @@ class AuthApiTest {
                 .andExpect(status().isNoContent());
 
         mvc.perform(refresh(first)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutWithAnOlderCookieAlsoEndsTheNewerToken() throws Exception {
+        Cookie first = refreshCookie(data.user(Role.STUDENT));
+        Cookie second = rotate(first);
+
+        mvc.perform(post("/api/v1/auth/logout").header("X-Requested-With", "ClassTrack").cookie(first))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(refresh(second)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshDuringAPasswordChangeCannotKeepASessionAlive() throws Exception {
+        User user = data.user(Role.TEACHER);
+        Cookie otherDevice = refreshCookie(user);
+        String token = accessToken(user);
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> change = pool.submit(() -> changePassword(token, TestData.PASSWORD, "Another-passw0rd")
+                    .andExpect(status().isOk()));
+            Thread.sleep(150); // land while the change is busy hashing
+            mvc.perform(refresh(otherDevice));
+            change.get(30, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdown();
+        }
+
+        // Whichever went first, only the session made by the password change may remain.
+        Integer live = jdbc.queryForObject(
+                "select count(*) from refresh_tokens where user_id = ? and revoked_at is null",
+                Integer.class, user.getId());
+        assertThat(live).isEqualTo(1);
     }
 
     @Test

@@ -45,6 +45,19 @@ export function refreshSession() {
   return pendingRefresh;
 }
 
+/** Refreshes, and announces the end of the session if the server refuses. */
+export async function renewSession() {
+  try {
+    return await refreshSession();
+  } catch (error) {
+    if (error.response?.status === 401) {
+      setSession(null);
+      listeners.expired?.();
+    }
+    throw error;
+  }
+}
+
 api.interceptors.request.use((config) => {
   if (accessToken && !PUBLIC_PATHS.includes(config.url)) {
     config.headers.Authorization = `Bearer ${accessToken}`;
@@ -63,12 +76,8 @@ api.interceptors.response.use(undefined, async (error) => {
 
   const userBefore = currentUserId;
   try {
-    await refreshSession();
-  } catch (refreshError) {
-    if (refreshError.response?.status === 401) {
-      setSession(null);
-      listeners.expired?.();
-    }
+    await renewSession();
+  } catch {
     throw error;
   }
   // Someone else signed in from another tab: do not repeat this request as them.

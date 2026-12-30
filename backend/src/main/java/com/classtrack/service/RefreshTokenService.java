@@ -5,10 +5,12 @@ import com.classtrack.entity.User;
 import com.classtrack.entity.enums.ActiveStatus;
 import com.classtrack.exception.SessionExpiredException;
 import com.classtrack.repository.RefreshTokenRepository;
+import com.classtrack.repository.UserRepository;
 import com.classtrack.security.SecurityProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -21,6 +23,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 
 /**
  * Refresh tokens are random strings. Only their SHA-256 hash is stored, so a copy of
@@ -37,15 +40,19 @@ public class RefreshTokenService {
     private record Created(RefreshToken token, String raw) {
     }
 
-    private static final Duration REPLAY_GRACE = Duration.ofSeconds(10);
+    /** Longer than the browser's 15 second request timeout, so a retry is still accepted. */
+    private static final Duration REPLAY_GRACE = Duration.ofSeconds(30);
 
     private final RefreshTokenRepository tokens;
+    private final UserRepository users;
     private final SecurityProperties properties;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public RefreshTokenService(RefreshTokenRepository tokens, SecurityProperties properties, Clock clock) {
+    public RefreshTokenService(RefreshTokenRepository tokens, UserRepository users,
+                               SecurityProperties properties, Clock clock) {
         this.tokens = tokens;
+        this.users = users;
         this.properties = properties;
         this.clock = clock;
     }
@@ -63,9 +70,9 @@ public class RefreshTokenService {
      * seconds. After that, two parties hold the token, so every session of the user ends.
      * noRollbackFor keeps that revocation.
      */
-    @Transactional(noRollbackFor = SessionExpiredException.class)
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = SessionExpiredException.class)
     public Rotation rotate(String raw) {
-        RefreshToken token = tokens.findForUpdate(hash(raw)).orElseThrow(SessionExpiredException::new);
+        RefreshToken token = lockedToken(raw).orElseThrow(SessionExpiredException::new);
         User user = token.getUser();
         if (!token.getExpiresAt().isAfter(now()) || user.getStatus() != ActiveStatus.ACTIVE) {
             throw new SessionExpiredException();
@@ -108,17 +115,37 @@ public class RefreshTokenService {
         return new Created(tokens.save(token), raw);
     }
 
-    @Transactional
+    /**
+     * Ends this device's session: the token shown and every newer one it was swapped
+     * for, in case the browser still holds an older cookie than the latest.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void revoke(String raw) {
-        tokens.findForUpdate(hash(raw))
-                .filter(token -> token.getRevokedAt() == null)
-                .ifPresent(token -> token.setRevokedAt(now()));
+        RefreshToken token = lockedToken(raw).orElse(null);
+        while (token != null) {
+            if (token.getRevokedAt() == null) {
+                token.setRevokedAt(now());
+            }
+            RefreshToken next = token.getReplacedBy();
+            // No longer "swapped": it cannot be replayed within the grace period.
+            token.setReplacedBy(null);
+            token = next;
+        }
     }
 
+    /** Callers must hold the user's lock, taken with lockForSessionChange. */
     @Transactional
     public void revokeAll(Long userId) {
         Instant now = now();
         tokens.findByUserIdAndRevokedAtIsNull(userId).forEach(token -> token.setRevokedAt(now));
+    }
+
+    private Optional<RefreshToken> lockedToken(String raw) {
+        String hash = hash(raw);
+        return tokens.findUserIdByTokenHash(hash).flatMap(userId -> {
+            users.lockForSessionChange(userId);
+            return tokens.findByTokenHash(hash);
+        });
     }
 
     private Instant now() {

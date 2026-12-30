@@ -39,6 +39,12 @@ public class LoginAttemptLimiter {
         if (windows.size() > CLEANUP_SIZE) {
             windows.values().removeIf(window -> !window.endsAt().isAfter(now));
         }
+        // A blocked address must not be able to add an entry for every new username.
+        Window fromAddress = windows.get("address:" + address);
+        if (fromAddress != null && fromAddress.endsAt().isAfter(now)
+                && fromAddress.attempts() >= properties.maxFailedLoginsPerAddress()) {
+            throw tooMany();
+        }
         count(userKey(username, address), properties.maxFailedLogins(), now);
         count("address:" + address, properties.maxFailedLoginsPerAddress(), now);
     }
@@ -54,8 +60,12 @@ public class LoginAttemptLimiter {
                 ? new Window(1, now.plus(properties.lockDuration()))
                 : new Window(Math.min(old.attempts() + 1, limit + 1), old.endsAt()));
         if (window.attempts() > limit) {
-            throw new TooManyRequestsException("Too many attempts. Try again later");
+            throw tooMany();
         }
+    }
+
+    private static TooManyRequestsException tooMany() {
+        return new TooManyRequestsException("Too many attempts. Try again later");
     }
 
     private static String userKey(String username, String address) {

@@ -5,6 +5,7 @@ import Alert from '../../components/Alert.jsx';
 import Button from '../../components/Button.jsx';
 import FullPageStatus from '../../components/FullPageStatus.jsx';
 import TextField from '../../components/TextField.jsx';
+import { homePathFor } from '../../constants/roles.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { errorMessage } from '../../utils/errors.js';
 
@@ -17,8 +18,14 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   if (status === 'loading') return <FullPageStatus message="Loading your session" busy />;
-  // "/" sends each role to its own home page.
-  if (user) return <Navigate to={location.state?.from ?? '/'} replace />;
+  if (user) {
+    // Go back to the requested page only if this role owns it: on a shared computer the
+    // address may be left over from the previous person. "/" picks the role's home.
+    const home = homePathFor(user.account.role);
+    const from = location.state?.from;
+    const ownPage = from === home || from?.startsWith(`${home}/`);
+    return <Navigate to={ownPage ? from : '/'} replace />;
+  }
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 

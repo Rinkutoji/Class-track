@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { onSessionEvents, refreshSession } from '../services/apiClient.js';
+import { onSessionEvents, refreshSession, setSession } from '../services/apiClient.js';
 import * as authService from '../services/authService.js';
+import { announceSession, onSessionAnnounced } from '../services/sessionChannel.js';
 
 const AuthContext = createContext(null);
 
@@ -38,15 +39,33 @@ export function AuthProvider({ children }) {
     restore();
   }, [restore, signedIn, signedOut]);
 
+  // Another tab signed in or out. The cookie is shared, so this tab must follow.
+  useEffect(
+    () =>
+      onSessionAnnounced((event) => {
+        setSession(null);
+        if (event === 'signed-out') signedOut('You signed out in another tab.');
+        else restore();
+      }),
+    [restore, signedOut],
+  );
+
   const value = useMemo(
     () => ({
       ...state,
       retry: restore,
-      login: async (username, password) => signedIn(await authService.login(username, password)),
-      changePassword: async (current, next) => signedIn(await authService.changePassword(current, next)),
+      login: async (username, password) => {
+        signedIn(await authService.login(username, password));
+        announceSession('signed-in');
+      },
+      changePassword: async (current, next) => {
+        signedIn(await authService.changePassword(current, next));
+        announceSession('signed-in');
+      },
       logout: async () => {
         await authService.logout();
         signedOut();
+        announceSession('signed-out');
       },
     }),
     [state, restore, signedIn, signedOut],
