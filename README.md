@@ -1,13 +1,13 @@
 # ClassTrack
 
-Student and classroom management system. Current state: **Phase 2 (backend foundation)**.
-There are no API endpoints or login yet. Those start in Phase 3.
+Student and classroom management system. Current state: **Phase 3 (authentication and security)**.
+Login, roles and access rules work. Admin, teacher and student modules come in Phases 4-6.
 
 ## ត្រូវមាន
 
-- JDK 21
-- Maven 3.9+
+- JDK 21 និង Maven 3.9+
 - MySQL 8.x
+- Node.js 22.22.2+ ឬ 24.15+
 
 ## Setup
 
@@ -21,44 +21,82 @@ GRANT ALL PRIVILEGES ON classtrack.*      TO 'classtrack'@'localhost';
 GRANT ALL PRIVILEGES ON classtrack_test.* TO 'classtrack'@'localhost';
 ```
 
-2. `cd backend` ហើយ `cp .env.example .env` រួចដាក់ password។
-3. Test: `mvn test`
-4. Run: `mvn spring-boot:run` (port 8080)។ Flyway បង្កើត tables ដោយខ្លួនឯង។
+2. `cd backend` ហើយ `cp .env.example .env` រួចបំពេញ៖
 
-## Check database rules (មិនត្រូវការ Java)
+| Variable | ត្រូវដាក់អ្វី |
+|---|---|
+| `DB_PASSWORD` | password របស់ database user |
+| `JWT_SECRET` | យ៉ាងតិច 32 bytes, បង្កើតដោយ `openssl rand -base64 48` |
+| `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD` | គណនី ADMIN ដំបូង (8+ តួ មានអក្សរ និងលេខ) ត្រូវប្តូរនៅ login ដំបូង |
+| `COOKIE_SECURE` | `false` សម្រាប់ local `http://localhost` ប៉ុណ្ណោះ |
+
+## Run
 
 ```bash
+# terminal 1
 cd backend
-./db-tests/check-constraints.sh -uroot -p
+mvn spring-boot:run          # http://localhost:8080
+
+# terminal 2
+cd frontend
+npm ci
+npm run dev                  # http://localhost:5173
 ```
 
-វាបង្កើត និងលុប database `classtrack_constraint_check`។ MySQL នឹងសួរ password ច្រើនដង។
-ដើម្បីកុំឲ្យសួរ ប្រើ `mysql_config_editor set --user=root --password` ម្ដង ហើយរត់ script ដោយគ្មាន argument។
+API documentation: http://localhost:8080/swagger-ui.html
 
-## Files (backend)
+### សាក role ទាំង ៣
+
+ការបង្កើតគណនី teacher និង student មកនៅ Phase 4។ សម្រាប់ពេលនេះ ដាក់ `DEMO_PASSWORD` ក្នុង `.env`
+រួចរត់ backend ជាមួយ profile `demo` (សម្រាប់ development ប៉ុណ្ណោះ)៖
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=demo
+```
+
+| Role | Username | Password |
+|---|---|---|
+| Admin | `ADMIN_USERNAME` | `ADMIN_INITIAL_PASSWORD` |
+| Teacher | `teacher1` | `DEMO_PASSWORD` |
+| Student | `S001` | `DEMO_PASSWORD` |
+
+## Security
+
+- Access token (JWT, 15 នាទី) ទុកក្នុង memory របស់ browser ប៉ុណ្ណោះ។
+- Refresh token ទុកក្នុង httpOnly, SameSite=Strict cookie។ Database ទុកតែ hash ហើយ token ត្រូវប្តូរថ្មីរាល់ពេលប្រើ។
+- បន្ទាប់ពី sign out access token ដែលបានចេញរួច នៅប្រើបានរហូតដល់ផុតកំណត់ (មិនលើស 15 នាទី)។
+  គណនីដែលត្រូវបានបិទ (inactive) ត្រូវបានបដិសេធភ្លាម។
+- ប្រើ refresh token ចាស់ក្រោយ 30 វិនាទី នឹងបញ្ចប់ session ទាំងអស់របស់គណនីនោះ។
+- Login ខុស ៥ ដង (username + address) ឬ ១០០ ដង (address) ត្រូវរង់ចាំ 15 នាទី។ ចំនួននេះទុកក្នុង memory
+  ដូច្នេះវា reset ពេល restart។
+- Backend ពិនិត្យសិទ្ធិគ្រប់ request។ ការលាក់ page ក្នុង frontend គ្រាន់តែសម្រាប់ UI។
+- ពេល deploy: ប្រើ HTTPS, ទុក `COOKIE_SECURE=true`, កុំបើក profile `demo`, ហើយបើមាន reverse proxy
+  ដាក់ `FORWARD_HEADERS_STRATEGY=native`។ អាចបិទ Swagger ដោយ `SWAGGER_ENABLED=false`។
+
+## Test
+
+```bash
+cd backend  && mvn test      # ប្រើ database classtrack_test
+cd frontend && npm test
+```
+
+Browser tests (`npm run e2e`) ត្រូវការ backend រត់ជាមួយ profile `demo` លើ database ទទេ,
+`COOKIE_SECURE=false`, environment variables `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD`, `DEMO_PASSWORD`
+ក្នុង terminal ដែលរត់ test ហើយ `npx playwright install chromium` ម្ដង។
+
+GitHub Actions (`.github/workflows/ci.yml`) រត់ test ទាំង ៣ ប្រភេទដោយស្វ័យប្រវត្តិ។
+
+Check database rules ដោយមិនត្រូវការ Java៖ `cd backend && ./db-tests/check-constraints.sh -uroot -p`
+
+## Code map
 
 | Path | តួនាទី |
 |---|---|
-| `pom.xml` | Dependencies: Spring Boot 4.2.0, JPA, Validation, Flyway, MySQL |
-| `.env.example` | ឈ្មោះ environment variables |
-| `src/main/resources/application.yml` | Datasource, JPA (`validate`), time zone |
-| `db/migration/V1..V4` | 28 tables: identity, academic, grading, attendance/system |
-| `ClassTrackApplication`, `config/` | Entry point, `Clock` សម្រាប់ Asia/Phnom_Penh |
-| `entity/`, `entity/enums/` | JPA entities និង relationships |
-| `repository/` | Spring Data repositories |
-| `dto/`, `mapper/` | Request/response objects (មិនបញ្ចេញ entity ឬ password hash) |
-| `validation/` | Password និង date range rules |
-| `exception/` | Error format តែមួយ, មិនបញ្ចេញ stack trace |
-| `src/test/` | Validation, error handler និង persistence tests |
-| `db-tests/check-constraints.sh` | 22 checks លើ constraint ក្នុង database |
-
-## អ្វីដែលបាន test ហើយ
-
-| ការពិនិត្យ | លទ្ធផល |
-|---|---|
-| Migration V1-V4 លើ MySQL 8.0.46 | ដំណើរការ, 28 tables |
-| Constraint checks | 22 passed, 0 failed |
-| `javac` លើ main code ជាមួយ library stubs | គ្មាន error |
-| Derived query names ទល់នឹង entity fields | 49 checked, 0 problems |
-| Password rules (រត់ផ្ទាល់) | passed |
-| `mvn test`, app start, Hibernate validate | **មិនទាន់បានរត់** |
+| `backend/.../security/` | JWT, Spring Security, `AccessPolicy` (អ្នកណាមើលអ្វីបាន), attempt limiter |
+| `backend/.../service/` | `AuthService`, `RefreshTokenService` និង business logic |
+| `backend/.../controller/` | `/api/v1/auth/*`, `/students/{id}`, `/classes/{id}` |
+| `backend/.../config/` | Admin bootstrap, demo accounts, OpenAPI, `Clock` |
+| `backend/.../entity, repository, dto, mapper, validation, exception` | Data layer និង error format |
+| `backend/src/main/resources/db/migration/` | Flyway `V1`-`V5` |
+| `frontend/src/services/` | API client (refresh ដោយស្វ័យប្រវត្តិ) និង auth calls |
+| `frontend/src/contexts, routes, pages` | Auth state, protected routes, screens |
