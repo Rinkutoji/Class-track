@@ -28,4 +28,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     @Query(value = "select password_hash from users where id = :id for update", nativeQuery = true)
     Optional<String> lockForSessionChange(@Param("id") Long id);
+
+    /** The same lock for sign-in. Empty when the account was deactivated meanwhile. */
+    @Query(value = "select password_hash from users where id = :id and status = 'ACTIVE' for update",
+            nativeQuery = true)
+    Optional<String> lockActiveForSignIn(@Param("id") Long id);
 }

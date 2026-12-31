@@ -68,8 +68,8 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         limiter.succeeded(request.username(), address);
-        // The password may have been changed while BCrypt was running.
-        if (!users.lockForSessionChange(user.getId()).map(user.getPasswordHash()::equals).orElse(false)) {
+        // The password or status may have been changed while BCrypt was running.
+        if (!users.lockActiveForSignIn(user.getId()).map(user.getPasswordHash()::equals).orElse(false)) {
             throw new InvalidCredentialsException();
         }
         return session(user, refreshTokens.issue(user));
