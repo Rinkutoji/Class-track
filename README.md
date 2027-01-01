@@ -1,12 +1,14 @@
 # ClassTrack
 
-Student and classroom management system. Current state: **Phase 3 (authentication and security)**.
-Login, roles and access rules work. Admin, teacher and student modules come in Phases 4-6.
+Student and classroom management system. Current state: **Phase 4 (admin modules)**.
+Login, roles, access rules and the administrator pages work. Teacher and student modules come in Phases 5-6.
 
 ## ត្រូវមាន
 
 - JDK 21 និង Maven 3.9+
-- MySQL 8.x
+- MySQL 8.x (**មិនប្រើ XAMPP**៖ XAMPP ភ្ជាប់មកជាមួយ MariaDB ដែល project នេះមិន support)។
+  លើ macOS: `brew install mysql && brew services start mysql`។ បើ XAMPP MySQL កំពុង run ត្រូវ stop សិន
+  ព្រោះវាប្រើ port 3306 ដូចគ្នា។
 - Node.js 22.22.2+ ឬ 24.15+
 
 ## Setup
@@ -45,9 +47,24 @@ npm run dev                  # http://localhost:5173
 
 API documentation: http://localhost:8080/swagger-ui.html
 
+## Admin
+
+Login ជា admin រួចធ្វើតាមលំដាប់៖
+
+1. **Academic years**: បន្ថែមឆ្នាំសិក្សា ហើយ Activate (active បានតែមួយឆ្នាំ)។
+2. **Teachers** និង **Students**: បង្កើតគណនី និងប្រាប់ temporary password ទៅម្ចាស់គណនី។
+   Student login ដោយ student code។
+3. **Classes**: បង្កើតថ្នាក់ ជ្រើស homeroom teacher ហើយ add student។
+
+ច្បាប់ដែល backend ពិនិត្យ៖
+
+- Student មួយមានថ្នាក់ active តែមួយក្នុងមួយឆ្នាំ។ Move ឬ Withdraw មិនលុបប្រវត្តិចាស់ទេ។
+- ឆ្នាំដែល Close ហើយ កែមិនបាន (Reopen បានបើបិទច្រឡំ)។
+- Deactivate ឬ reset password នឹង sign out គណនីនោះ។ គណនី admin កែពីទំព័រទាំងនេះមិនបាន។
+
 ### សាក role ទាំង ៣
 
-ការបង្កើតគណនី teacher និង student មកនៅ Phase 4។ សម្រាប់ពេលនេះ ដាក់ `DEMO_PASSWORD` ក្នុង `.env`
+បង្កើត teacher និង student ពីទំព័រ admin ឬដាក់ `DEMO_PASSWORD` ក្នុង `.env`
 រួចរត់ backend ជាមួយ profile `demo` (សម្រាប់ development ប៉ុណ្ណោះ)៖
 
 ```bash
@@ -93,10 +110,11 @@ Check database rules ដោយមិនត្រូវការ Java៖ `cd back
 | Path | តួនាទី |
 |---|---|
 | `backend/.../security/` | JWT, Spring Security, `AccessPolicy` (អ្នកណាមើលអ្វីបាន), attempt limiter |
-| `backend/.../service/` | `AuthService`, `RefreshTokenService` និង business logic |
-| `backend/.../controller/` | `/api/v1/auth/*`, `/students/{id}`, `/classes/{id}` |
+| `backend/.../service/` | Business logic។ `YearGuard` ការពារការកែឆ្នាំសិក្សា, `AccountService` សម្រាប់គណនី |
+| `backend/.../controller/` | `/api/v1/` `auth`, `teachers`, `students`, `users`, `academic-years`, `classes`, `enrollments` |
 | `backend/.../config/` | Admin bootstrap, demo accounts, OpenAPI, `Clock` |
 | `backend/.../entity, repository, dto, mapper, validation, exception` | Data layer និង error format |
 | `backend/src/main/resources/db/migration/` | Flyway `V1`-`V5` |
-| `frontend/src/services/` | API client (refresh ដោយស្វ័យប្រវត្តិ) និង auth calls |
+| `frontend/src/services/` | API client (refresh ដោយស្វ័យប្រវត្តិ), auth និង admin calls |
+| `frontend/src/components/RecordForm.jsx` | Form រួមសម្រាប់ admin pages |
 | `frontend/src/contexts, routes, pages` | Auth state, protected routes, screens |

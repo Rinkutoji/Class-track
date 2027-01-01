@@ -1,10 +1,18 @@
 import { GraduationCap, KeyRound, LogOut } from 'lucide-react';
 import { useState } from 'react';
-import { Link, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 import Alert from '../components/Alert.jsx';
-import { ROLE_LABELS } from '../constants/roles.js';
+import { ROLES, ROLE_LABELS } from '../constants/roles.js';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { errorMessage } from '../utils/errors.js';
+
+const ADMIN_LINKS = [
+  ['/admin', 'Home'],
+  ['/admin/years', 'Academic years'],
+  ['/admin/classes', 'Classes'],
+  ['/admin/teachers', 'Teachers'],
+  ['/admin/students', 'Students'],
+];
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -50,6 +58,27 @@ export default function AppLayout() {
           </div>
         </div>
       </header>
+      {user.account.role === ROLES.ADMIN && (
+        <nav aria-label="Administration" className="border-b border-slate-200 bg-white">
+          <ul className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4">
+            {ADMIN_LINKS.map(([to, label]) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  end={to === '/admin'}
+                  className={({ isActive }) =>
+                    `flex min-h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap ${
+                      isActive ? 'border-brand font-medium text-brand' : 'border-transparent text-slate-600 hover:text-navy'
+                    }`
+                  }
+                >
+                  {label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
         {error && <Alert>{error}</Alert>}
         <Outlet />

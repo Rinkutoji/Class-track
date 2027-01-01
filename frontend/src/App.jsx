@@ -3,6 +3,11 @@ import { ROLES, homePathFor } from './constants/roles.js';
 import { useAuth } from './contexts/AuthContext.jsx';
 import AppLayout from './layouts/AppLayout.jsx';
 import AdminHomePage from './pages/admin/AdminHomePage.jsx';
+import ClassDetailPage from './pages/admin/ClassDetailPage.jsx';
+import ClassesPage from './pages/admin/ClassesPage.jsx';
+import StudentsPage from './pages/admin/StudentsPage.jsx';
+import TeachersPage from './pages/admin/TeachersPage.jsx';
+import YearsPage from './pages/admin/YearsPage.jsx';
 import ChangePasswordPage from './pages/auth/ChangePasswordPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -27,6 +32,11 @@ export default function App() {
           <Route index element={<HomeRedirect />} />
           <Route element={<RoleRoute role={ROLES.ADMIN} />}>
             <Route path="/admin" element={<AdminHomePage />} />
+            <Route path="/admin/years" element={<YearsPage />} />
+            <Route path="/admin/classes" element={<ClassesPage />} />
+            <Route path="/admin/classes/:id" element={<ClassDetailPage />} />
+            <Route path="/admin/teachers" element={<TeachersPage />} />
+            <Route path="/admin/students" element={<StudentsPage />} />
           </Route>
           <Route element={<RoleRoute role={ROLES.TEACHER} />}>
             <Route path="/teacher" element={<TeacherHomePage />} />

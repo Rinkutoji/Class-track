@@ -83,3 +83,57 @@ test('first administrator must change the password', async ({ page }) => {
   await page.getByRole('button', { name: 'Save new password' }).click();
   await expect(heading(page, 'Administrator home')).toBeVisible();
 });
+
+// Runs after the test above, which set the administrator's own password.
+test('administrator sets up a class and the new student signs in', async ({ page }) => {
+  await page.goto('/');
+  await signIn(page, ADMIN_USERNAME, `${ADMIN_INITIAL_PASSWORD}-changed`);
+  await expect(heading(page, 'Administrator home')).toBeVisible();
+
+  const menu = page.getByRole('navigation', { name: 'Administration' });
+  const field = (name) => page.getByLabel(name, { exact: true });
+  const temporary = 'Temporary-passw0rd-1';
+
+  await menu.getByRole('link', { name: 'Academic years' }).click();
+  await page.getByRole('button', { name: 'Add year' }).click();
+  await field('Name').fill('2026-2027');
+  await field('Start date').fill('2026-11-01');
+  await field('End date').fill('2027-08-31');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Activate 2026-2027' }).click();
+  await expect(page.getByRole('button', { name: 'Close 2026-2027' })).toBeVisible();
+
+  await menu.getByRole('link', { name: 'Teachers' }).click();
+  await page.getByRole('button', { name: 'Add teacher' }).click();
+  await field('Username').fill('dara');
+  await field('Full name').fill('Dara Sok');
+  await field('Teacher code').fill('T100');
+  await field('Temporary password').fill(temporary);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/Dara Sok was added/)).toBeVisible();
+
+  await menu.getByRole('link', { name: 'Students' }).click();
+  await page.getByRole('button', { name: 'Add student' }).click();
+  await field('Student code').fill('S100');
+  await field('Full name').fill('Nita Chan');
+  await field('Temporary password').fill(temporary);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/Nita Chan was added/)).toBeVisible();
+
+  await menu.getByRole('link', { name: 'Classes' }).click();
+  await page.getByRole('button', { name: 'Add class' }).click();
+  await field('Class name').fill('10A');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: /10A/ }).click();
+  await field('Homeroom teacher').selectOption({ label: 'Dara Sok (T100)' });
+  await page.getByRole('button', { name: 'Add Nita Chan' }).click();
+  await expect(heading(page, 'Students (1)')).toBeVisible();
+
+  await page.reload();
+  await expect(heading(page, 'Students (1)')).toBeVisible();
+  await expect(field('Homeroom teacher').locator('option:checked')).toHaveText('Dara Sok (T100)');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signIn(page, 'S100', temporary);
+  await expect(heading(page, 'Change password')).toBeVisible();
+});
