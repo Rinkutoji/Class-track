@@ -68,6 +68,7 @@ public class AccountService {
         User user = lockedAccount(userId);
         user.setStatus(status);
         if (status == ActiveStatus.INACTIVE) {
+            user.endAccessTokens();
             refreshTokens.revokeAll(userId);
         }
         audit.record(actor, "ACCOUNT_STATUS", "User", userId, Map.of("status", status));
@@ -79,6 +80,7 @@ public class AccountService {
         User user = lockedAccount(userId);
         user.setPasswordHash(passwords.encode(password));
         user.setMustChangePassword(true);
+        user.endAccessTokens();
         refreshTokens.revokeAll(userId);
         audit.record(actor, "PASSWORD_RESET", "User", userId, Map.of());
     }

@@ -367,6 +367,8 @@ class AuthApiTest {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(JwtService.ISSUER)
                 .subject(String.valueOf(user.getId()))
+                // Valid in every other way, so only the expiry can be the reason for refusing it.
+                .claim(JwtService.VERSION_CLAIM, user.getTokenVersion())
                 .issuedAt(past.minusSeconds(900))
                 .expiresAt(past)
                 .build();

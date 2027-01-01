@@ -1,5 +1,6 @@
 package com.classtrack.repository;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import com.classtrack.entity.ClassEnrollment;
 import com.classtrack.entity.enums.AcademicYearStatus;
@@ -78,4 +79,12 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
             group by e.schoolClass.id
             """)
     List<ClassCount> countActive(@Param("classIds") Collection<Long> classIds);
+
+    @Query("""
+            select count(e) > 0 from ClassEnrollment e
+            where e.academicYear.id = :yearId
+              and (e.enrolledOn < :start or e.enrolledOn > :end or e.leftOn > :end)
+            """)
+    boolean existsOutside(@Param("yearId") Long yearId, @Param("start") LocalDate start,
+                          @Param("end") LocalDate end);
 }

@@ -31,6 +31,12 @@ public class CurrentUserConverter implements Converter<Jwt, AbstractAuthenticati
                 .filter(found -> found.getStatus() == ActiveStatus.ACTIVE)
                 .orElseThrow(() -> new InvalidBearerTokenException("Account is not available"));
 
+        // A password reset, password change or deactivation ends the tokens issued before it.
+        Number version = jwt.getClaim(JwtService.VERSION_CLAIM);
+        if (version == null || version.intValue() != user.getTokenVersion()) {
+            throw new InvalidBearerTokenException("This token is no longer valid");
+        }
+
         // Until the first password is changed the user gets no role, so role-protected
         // endpoints stay closed even if the frontend is bypassed.
         String authority = user.getMustChangePassword()

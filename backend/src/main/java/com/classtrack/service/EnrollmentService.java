@@ -102,13 +102,13 @@ public class EnrollmentService {
                 : null;
 
         AcademicYear year = from.getAcademicYear();
-        LocalDate latest = max(LocalDate.now(clock), enrollment.getEnrolledOn());
-        LocalDate date = request.date() != null
-                ? request.date()
-                : clamp(LocalDate.now(clock), enrollment.getEnrolledOn(),
-                        max(year.getEndDate(), enrollment.getEnrolledOn()));
+        // Not in the future, and never past the end of the academic year.
+        LocalDate latest = clamp(LocalDate.now(clock), enrollment.getEnrolledOn(),
+                max(year.getEndDate(), enrollment.getEnrolledOn()));
+        LocalDate date = request.date() != null ? request.date() : latest;
         if (date.isBefore(enrollment.getEnrolledOn()) || date.isAfter(latest)) {
-            throw new BusinessRuleException("The date must be between the enrollment date and today");
+            throw new BusinessRuleException(
+                    "The date must be between the enrollment date and today, inside the academic year");
         }
 
         enrollment.setStatus(request.status());

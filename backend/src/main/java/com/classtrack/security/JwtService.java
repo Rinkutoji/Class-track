@@ -17,6 +17,7 @@ import java.util.UUID;
 public class JwtService {
 
     public static final String ISSUER = "classtrack";
+    static final String VERSION_CLAIM = "ver";
 
     private final JwtEncoder encoder;
     private final SecurityProperties properties;
@@ -36,6 +37,7 @@ public class JwtService {
                 .issuedAt(now)
                 .expiresAt(now.plus(properties.accessTokenTtl()))
                 .id(UUID.randomUUID().toString())
+                .claim(VERSION_CLAIM, user.getTokenVersion())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

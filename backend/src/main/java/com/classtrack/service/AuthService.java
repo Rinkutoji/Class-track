@@ -91,6 +91,10 @@ public class AuthService {
         limiter.attempt(current.username(), address);
         users.lockForSessionChange(current.id());
         User user = users.findById(current.id()).orElseThrow(SessionExpiredException::new);
+        // The account may have been deactivated while this request waited for the lock.
+        if (user.getStatus() != ActiveStatus.ACTIVE) {
+            throw new SessionExpiredException();
+        }
         if (!matches(request.currentPassword(), user.getPasswordHash())) {
             // Not a 401: the user is signed in, only the typed password is wrong.
             throw new BusinessRuleException("Current password is incorrect");
@@ -101,6 +105,7 @@ public class AuthService {
         }
         user.setPasswordHash(passwords.encode(request.newPassword()));
         user.setMustChangePassword(false);
+        user.endAccessTokens();
         refreshTokens.revokeAll(user.getId());
         return session(user, refreshTokens.issue(user));
     }

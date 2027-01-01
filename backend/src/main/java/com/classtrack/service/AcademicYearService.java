@@ -8,6 +8,7 @@ import com.classtrack.exception.BusinessRuleException;
 import com.classtrack.exception.DuplicateResourceException;
 import com.classtrack.mapper.AcademicYearMapper;
 import com.classtrack.repository.AcademicYearRepository;
+import com.classtrack.repository.ClassEnrollmentRepository;
 import com.classtrack.security.CurrentUser;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,11 +24,14 @@ import java.util.Map;
 public class AcademicYearService {
 
     private final AcademicYearRepository years;
+    private final ClassEnrollmentRepository enrollments;
     private final YearGuard guard;
     private final AuditService audit;
 
-    public AcademicYearService(AcademicYearRepository years, YearGuard guard, AuditService audit) {
+    public AcademicYearService(AcademicYearRepository years, ClassEnrollmentRepository enrollments,
+                               YearGuard guard, AuditService audit) {
         this.years = years;
+        this.enrollments = enrollments;
         this.guard = guard;
         this.audit = audit;
     }
@@ -56,6 +60,9 @@ public class AcademicYearService {
         AcademicYear year = guard.lockOpen(id);
         if (!request.name().trim().equalsIgnoreCase(year.getName())) {
             requireFreeName(request.name().trim());
+        }
+        if (enrollments.existsOutside(id, request.startDate(), request.endDate())) {
+            throw new BusinessRuleException("Some enrollment dates would fall outside the new dates");
         }
         AcademicYearMapper.apply(request, year);
         audit.record(actor, "YEAR_UPDATE", "AcademicYear", id, Map.of("name", year.getName()));

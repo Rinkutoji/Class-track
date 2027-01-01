@@ -82,6 +82,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=demo
 - Access token (JWT, 15 នាទី) ទុកក្នុង memory របស់ browser ប៉ុណ្ណោះ។
 - Refresh token ទុកក្នុង httpOnly, SameSite=Strict cookie។ Database ទុកតែ hash ហើយ token ត្រូវប្តូរថ្មីរាល់ពេលប្រើ។
 - បន្ទាប់ពី sign out access token ដែលបានចេញរួច នៅប្រើបានរហូតដល់ផុតកំណត់ (មិនលើស 15 នាទី)។
+- ពេល reset password ប្តូរ password ឬ deactivate គណនី access token ចាស់ទាំងអស់ឈប់ប្រើបានភ្លាមៗ (`users.token_version`)។
   គណនីដែលត្រូវបានបិទ (inactive) ត្រូវបានបដិសេធភ្លាម។
 - ប្រើ refresh token ចាស់ក្រោយ 30 វិនាទី នឹងបញ្ចប់ session ទាំងអស់របស់គណនីនោះ។
 - Login ខុស ៥ ដង (username + address) ឬ ១០០ ដង (address) ត្រូវរង់ចាំ 15 នាទី។ ចំនួននេះទុកក្នុង memory
@@ -114,7 +115,7 @@ Check database rules ដោយមិនត្រូវការ Java៖ `cd back
 | `backend/.../controller/` | `/api/v1/` `auth`, `teachers`, `students`, `users`, `academic-years`, `classes`, `enrollments` |
 | `backend/.../config/` | Admin bootstrap, demo accounts, OpenAPI, `Clock` |
 | `backend/.../entity, repository, dto, mapper, validation, exception` | Data layer និង error format |
-| `backend/src/main/resources/db/migration/` | Flyway `V1`-`V5` |
+| `backend/src/main/resources/db/migration/` | Flyway `V1`-`V6` |
 | `frontend/src/services/` | API client (refresh ដោយស្វ័យប្រវត្តិ), auth និង admin calls |
 | `frontend/src/components/RecordForm.jsx` | Form រួមសម្រាប់ admin pages |
 | `frontend/src/contexts, routes, pages` | Auth state, protected routes, screens |

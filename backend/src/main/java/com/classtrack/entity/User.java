@@ -7,10 +7,16 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+/**
+ * DynamicUpdate writes only the columns that changed. Without it, editing a phone number
+ * could write back a password or status that another request had just replaced.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class User extends BaseEntity {
 
@@ -41,6 +47,18 @@ public class User extends BaseEntity {
 
     @Column(name = "must_change_password", nullable = false)
     private Boolean mustChangePassword = true;
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    /** Access tokens issued before this call stop working. */
+    public void endAccessTokens() {
+        tokenVersion++;
+    }
 
     public String getUsername() {
         return username;

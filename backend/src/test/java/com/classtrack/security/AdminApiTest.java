@@ -145,6 +145,7 @@ class AdminApiTest {
         send(HttpMethod.GET, "/api/v1/auth/me", token, null).andExpect(status().isUnauthorized());
         send(HttpMethod.PATCH, url, admin, "{\"status\":\"ACTIVE\"}").andExpect(status().isNoContent());
         // Reactivating must not bring the old session back.
+        send(HttpMethod.GET, "/api/v1/auth/me", token, null).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/refresh").cookie(cookie).header("X-Requested-With", "ClassTrack"))
                 .andExpect(status().isUnauthorized());
         login(teacher.getUser().getUsername(), TestData.PASSWORD);
@@ -162,6 +163,38 @@ class AdminApiTest {
                 .content(loginJson(username, TestData.PASSWORD))).andExpect(status().isUnauthorized());
         send(HttpMethod.GET, "/api/v1/auth/me", login(username, TEMPORARY), null)
                 .andExpect(jsonPath("$.data.account.mustChangePassword").value(true));
+    }
+
+    @Test
+    void anAccessTokenFromBeforeAResetStaysDeadAfterTheNewPasswordIsSet() throws Exception {
+        Student student = data.student();
+        String username = student.getUser().getUsername();
+        String stolen = token(student.getUser());
+
+        send(HttpMethod.POST, "/api/v1/users/" + student.getUser().getId() + "/reset-password", admin,
+                "{\"password\":\"" + TEMPORARY + "\"}").andExpect(status().isNoContent());
+        send(HttpMethod.POST, "/api/v1/auth/change-password", login(username, TEMPORARY),
+                "{\"currentPassword\":\"" + TEMPORARY + "\",\"newPassword\":\"Their-own-passw0rd\"}")
+                .andExpect(status().isOk());
+
+        send(HttpMethod.GET, "/api/v1/auth/me", stolen, null).andExpect(status().isUnauthorized());
+        send(HttpMethod.GET, "/api/v1/auth/me", login(username, "Their-own-passw0rd"), null)
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void yearDatesCannotLeaveAnEnrollmentOutside() throws Exception {
+        SchoolClass schoolClass = data.schoolClass();
+        data.enroll(data.student(), schoolClass);
+        String url = "/api/v1/academic-years/" + schoolClass.getAcademicYear().getId();
+        String name = schoolClass.getAcademicYear().getName();
+
+        send(HttpMethod.PUT, url, admin,
+                "{\"name\":\"%s\",\"startDate\":\"2026-12-01\",\"endDate\":\"2027-08-31\"}".formatted(name))
+                .andExpect(status().isBadRequest());
+        send(HttpMethod.PUT, url, admin,
+                "{\"name\":\"%s\",\"startDate\":\"2026-10-01\",\"endDate\":\"2027-08-31\"}".formatted(name))
+                .andExpect(status().isOk());
     }
 
     @Test
