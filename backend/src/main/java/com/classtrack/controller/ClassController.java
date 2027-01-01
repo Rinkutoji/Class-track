@@ -14,6 +14,7 @@ import com.classtrack.service.EnrollmentService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -46,6 +47,7 @@ public class ClassController {
         return ApiResponse.ok(classes.list(academicYearId));
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @GetMapping("/classes/{id}")
     public ApiResponse<ClassResponse> get(@AuthenticationPrincipal CurrentUser user, @PathVariable Long id) {
         return ApiResponse.ok(classes.get(user, id));
