@@ -9,4 +9,6 @@ public interface GradingPeriodRepository extends JpaRepository<GradingPeriod, Lo
     List<GradingPeriod> findByAcademicYearIdOrderByStartDate(Long academicYearId);
 
     List<GradingPeriod> findByParentId(Long parentId);
+
+    boolean existsByAcademicYearId(Long academicYearId);
 }

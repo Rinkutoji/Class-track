@@ -29,4 +29,6 @@ public interface ClassTeacherRepository extends JpaRepository<ClassTeacher, Long
               and ct.role = com.classtrack.entity.enums.ClassTeacherRole.HOMEROOM
             """)
     List<ClassTeacher> findHomerooms(@Param("classIds") Collection<Long> classIds);
+
+    List<ClassTeacher> findByTeacherIdAndRole(Long teacherId, ClassTeacherRole role);
 }

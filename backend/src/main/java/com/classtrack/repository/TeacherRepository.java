@@ -1,5 +1,6 @@
 package com.classtrack.repository;
 
+import java.util.List;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -25,4 +26,8 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
             order by t.user.fullName, t.id
             """)
     Page<Teacher> search(@Param("term") String term, @Param("status") ActiveStatus status, Pageable pageable);
+
+    @Query("select t from Teacher t where t.user.status = com.classtrack.entity.enums.ActiveStatus.ACTIVE "
+            + "order by t.user.fullName")
+    List<Teacher> findActive();
 }

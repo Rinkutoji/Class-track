@@ -100,6 +100,33 @@ public class AccessPolicy {
         }
     }
 
+    /** Admin or the homeroom teacher of the class. */
+    public boolean isHomeroom(CurrentUser user, Long classId) {
+        if (user.role() == Role.ADMIN) {
+            return true;
+        }
+        Long teacherId = user.role() == Role.TEACHER ? teacherId(user) : null;
+        return teacherId != null && classTeachers.existsBySchoolClassIdAndTeacherIdAndRole(
+                classId, teacherId, ClassTeacherRole.HOMEROOM);
+    }
+
+    /** Admin or a teacher currently assigned to the class subject. */
+    public boolean canGrade(CurrentUser user, Long classSubjectId) {
+        if (user.role() == Role.ADMIN) {
+            return true;
+        }
+        Long teacherId = user.role() == Role.TEACHER ? teacherId(user) : null;
+        return teacherId != null
+                && assignments.existsByClassSubjectIdAndTeacherIdAndEndedOnIsNull(classSubjectId, teacherId);
+    }
+
+    /** Assessments and scores: admin, the subject's teachers and the homeroom teacher. */
+    public void requireSubjectView(CurrentUser user, Long classId, Long classSubjectId) {
+        if (!canGrade(user, classSubjectId) && !isHomeroom(user, classId)) {
+            throw new ResourceNotFoundException("Class subject", classSubjectId);
+        }
+    }
+
     private Long teacherId(CurrentUser user) {
         return teachers.findByUserId(user.id()).map(Teacher::getId).orElse(null);
     }
