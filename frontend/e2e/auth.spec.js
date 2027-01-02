@@ -137,3 +137,58 @@ test('administrator sets up a class and the new student signs in', async ({ page
   await signIn(page, 'S100', temporary);
   await expect(heading(page, 'Change password')).toBeVisible();
 });
+
+test('a homeroom teacher sets up a subject and records a score', async ({ page }) => {
+  const field = (name) => page.getByLabel(name, { exact: true });
+  const signOut = () => page.getByRole('button', { name: 'Sign out' }).click();
+
+  // The administrator divides the year into semesters and months.
+  await page.goto('/');
+  await signIn(page, ADMIN_USERNAME, `${ADMIN_INITIAL_PASSWORD}-changed`);
+  await page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Academic years' }).click();
+  await page.getByRole('button', { name: 'Grading periods of 2026-2027' }).click();
+  await field('Semester 2 starts in').selectOption('2027-04-01');
+  await page.getByRole('button', { name: 'Create periods' }).click();
+  await expect(page.getByText(/Semester 2: 2027-04-01/)).toBeVisible();
+  await signOut();
+
+  await signIn(page, 'dara', 'Temporary-passw0rd-1');
+  await field('Current password').fill('Temporary-passw0rd-1');
+  await field('New password').fill('Teacher-own-passw0rd');
+  await field('Confirm new password').fill('Teacher-own-passw0rd');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect(heading(page, 'Teacher home')).toBeVisible();
+
+  const menu = page.getByRole('navigation', { name: 'Teaching' });
+  await menu.getByRole('link', { name: 'Subjects' }).click();
+  await page.getByRole('button', { name: 'Add subject' }).click();
+  await field('Code').fill('E2E');
+  await field('Name').fill('Physics');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Edit Physics' })).toBeVisible();
+
+  await menu.getByRole('link', { name: 'My classes' }).click();
+  await page.getByRole('link', { name: /Class 10A/ }).click();
+  await field('Subject').selectOption({ label: 'Physics (E2E)' });
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await field('Add a teacher to Physics').selectOption({ label: 'Dara Sok (T100)' });
+  await page.getByRole('link', { name: 'Scores of Physics' }).click();
+
+  await page.getByRole('button', { name: 'Add monthly work' }).click();
+  await field('Type').selectOption('QUIZ');
+  await field('Month').selectOption({ label: 'November 2026 (2026-11-01 to 2026-11-30)' });
+  await field('Title').fill('First quiz');
+  await field('Maximum score').fill('10');
+  await field('Date').fill('2026-11-20');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'First quiz' }).click();
+
+  const score = field('Score of Nita Chan (S100)');
+  await score.fill('8.5');
+  await page.getByRole('button', { name: 'Save scores' }).click();
+  await expect(page.getByText('Saved 1 score')).toBeVisible();
+  await page.reload();
+  await expect(score).toHaveValue('8.5');
+  await page.getByRole('button', { name: 'Show change history' }).click();
+  await expect(page.getByText('Nita Chan: blank → 8.5')).toBeVisible();
+});
