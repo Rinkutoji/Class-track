@@ -3,7 +3,7 @@ package com.classtrack.controller;
 import com.classtrack.dto.request.ClassSubjectRequest;
 import com.classtrack.dto.request.ClassSubjectUpdateRequest;
 import com.classtrack.dto.request.SubjectTeachersRequest;
-import com.classtrack.dto.response.ApiResponse;
+import com.classtrack.dto.common.ApiResponse;
 import com.classtrack.dto.response.ClassSubjectResponse;
 import com.classtrack.dto.response.TeacherOption;
 import com.classtrack.dto.response.TeachingResponse;

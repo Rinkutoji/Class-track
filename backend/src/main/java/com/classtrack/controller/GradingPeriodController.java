@@ -1,7 +1,7 @@
 package com.classtrack.controller;
 
 import com.classtrack.dto.request.PeriodSetupRequest;
-import com.classtrack.dto.response.ApiResponse;
+import com.classtrack.dto.common.ApiResponse;
 import com.classtrack.dto.response.GradingPeriodResponse;
 import com.classtrack.security.CurrentUser;
 import com.classtrack.service.GradingPeriodService;

@@ -3,7 +3,7 @@ package com.classtrack.controller;
 import com.classtrack.dto.request.AssessmentRequest;
 import com.classtrack.dto.request.AssessmentUpdateRequest;
 import com.classtrack.dto.request.ScoreSaveRequest;
-import com.classtrack.dto.response.ApiResponse;
+import com.classtrack.dto.common.ApiResponse;
 import com.classtrack.dto.response.AssessmentResponse;
 import com.classtrack.dto.response.ScoreHistoryResponse;
 import com.classtrack.dto.response.ScoreSheetResponse;

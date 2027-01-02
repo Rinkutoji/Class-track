@@ -2,7 +2,7 @@ package com.classtrack.controller;
 
 import com.classtrack.dto.request.SubjectRequest;
 import com.classtrack.dto.request.SubjectStatusRequest;
-import com.classtrack.dto.response.ApiResponse;
+import com.classtrack.dto.common.ApiResponse;
 import com.classtrack.dto.response.SubjectResponse;
 import com.classtrack.entity.enums.ActiveStatus;
 import com.classtrack.security.CurrentUser;
