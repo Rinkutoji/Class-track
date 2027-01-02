@@ -13,6 +13,10 @@ import LoginPage from './pages/auth/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import StudentHomePage from './pages/student/StudentHomePage.jsx';
 import TeacherHomePage from './pages/teacher/TeacherHomePage.jsx';
+import AssessmentsPage from './pages/teaching/AssessmentsPage.jsx';
+import ClassSubjectsPage from './pages/teaching/ClassSubjectsPage.jsx';
+import ScoreSheetPage from './pages/teaching/ScoreSheetPage.jsx';
+import SubjectsPage from './pages/teaching/SubjectsPage.jsx';
 import ProtectedRoute from './routes/ProtectedRoute.jsx';
 import RoleRoute from './routes/RoleRoute.jsx';
 
@@ -37,6 +41,12 @@ export default function App() {
             <Route path="/admin/classes/:id" element={<ClassDetailPage />} />
             <Route path="/admin/teachers" element={<TeachersPage />} />
             <Route path="/admin/students" element={<StudentsPage />} />
+          </Route>
+          <Route element={<RoleRoute role={[ROLES.ADMIN, ROLES.TEACHER]} />}>
+            <Route path="/subjects" element={<SubjectsPage />} />
+            <Route path="/classes/:classId/subjects" element={<ClassSubjectsPage />} />
+            <Route path="/class-subjects/:id" element={<AssessmentsPage />} />
+            <Route path="/assessments/:id" element={<ScoreSheetPage />} />
           </Route>
           <Route element={<RoleRoute role={ROLES.TEACHER} />}>
             <Route path="/teacher" element={<TeacherHomePage />} />

@@ -16,12 +16,13 @@ public record ScoreSaveRequest(
 
     /**
      * @param score   null means "not entered yet"; it is never treated as zero
+     * @param exempt  may be left out, which means not exempt
      * @param version the version the screen was showing, or null if there was no score
      */
     public record Entry(
             @NotNull Long enrollmentId,
             @DecimalMin("0") @Digits(integer = 4, fraction = 2) BigDecimal score,
-            boolean exempt,
+            Boolean exempt,
             Integer version) {
     }
 }

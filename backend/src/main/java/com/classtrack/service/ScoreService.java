@@ -116,8 +116,9 @@ public class ScoreService {
     private void apply(Assessment assessment, ClassEnrollment enrollment, Score current,
                        ScoreSaveRequest.Entry entry, User author, String reason) {
         String student = enrollment.getStudent().getUser().getFullName();
-        ScoreStatus status = entry.exempt() ? ScoreStatus.EXEMPT : ScoreStatus.SCORED;
-        BigDecimal value = entry.exempt() ? null : entry.score();
+        boolean exempt = Boolean.TRUE.equals(entry.exempt());
+        ScoreStatus status = exempt ? ScoreStatus.EXEMPT : ScoreStatus.SCORED;
+        BigDecimal value = exempt ? null : entry.score();
 
         if (current == null) {
             if (status == ScoreStatus.SCORED && value == null) {

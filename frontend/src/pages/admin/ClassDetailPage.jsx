@@ -121,6 +121,13 @@ function ClassDetail({ id }) {
         />
       )}
 
+      <Link
+        to={`/classes/${schoolClass.id}/subjects`}
+        className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-navy hover:bg-slate-50"
+      >
+        Subjects and subject teachers
+      </Link>
+
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <SelectField
           label="Homeroom teacher"

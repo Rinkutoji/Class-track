@@ -8,6 +8,7 @@ import SecondaryButton from '../../components/SecondaryButton.jsx';
 import useLoad from '../../hooks/useLoad.js';
 import { createYear, listYears, setYearStatus, updateYear } from '../../services/adminService.js';
 import { errorMessage } from '../../utils/errors.js';
+import GradingPeriods from './GradingPeriods.jsx';
 
 const FIELDS = [
   { name: 'name', label: 'Name', required: true, maxLength: 20, placeholder: '2026-2027' },
@@ -31,6 +32,7 @@ export default function YearsPage() {
   const years = useLoad(listYears, []);
   const [editing, setEditing] = useState(null); // a year, or {} for a new one
   const [failure, setFailure] = useState(null);
+  const [showing, setShowing] = useState(null); // the year whose grading periods are open
 
   async function change(year) {
     const { next, confirm } = STATUS[year.status];
@@ -81,6 +83,13 @@ export default function YearsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <SecondaryButton
+                  aria-label={`Grading periods of ${year.name}`}
+                  aria-expanded={showing === year.id}
+                  onClick={() => setShowing(showing === year.id ? null : year.id)}
+                >
+                  Periods
+                </SecondaryButton>
                 {year.status !== 'CLOSED' && (
                   <SecondaryButton aria-label={`Edit ${year.name}`} onClick={() => setEditing(year)}>
                     Edit
@@ -90,6 +99,7 @@ export default function YearsPage() {
                   {STATUS[year.status].action}
                 </SecondaryButton>
               </div>
+              {showing === year.id && <GradingPeriods year={year} />}
             </li>
           ))}
         </ul>

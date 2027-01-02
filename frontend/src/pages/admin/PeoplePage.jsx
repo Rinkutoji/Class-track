@@ -3,6 +3,7 @@ import Alert from '../../components/Alert.jsx';
 import Badge from '../../components/Badge.jsx';
 import Button from '../../components/Button.jsx';
 import LoadState from '../../components/LoadState.jsx';
+import Pager from '../../components/Pager.jsx';
 import RecordForm from '../../components/RecordForm.jsx';
 import SecondaryButton from '../../components/SecondaryButton.jsx';
 import TextField from '../../components/TextField.jsx';
@@ -158,22 +159,7 @@ export default function PeoplePage({ title, noun, search, create, update, create
         </ul>
       )}
 
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between gap-2">
-          <SecondaryButton disabled={query.page === 0} onClick={() => setQuery({ ...query, page: query.page - 1 })}>
-            Previous
-          </SecondaryButton>
-          <p className="text-sm text-slate-500">
-            Page {query.page + 1} of {pages}
-          </p>
-          <SecondaryButton
-            disabled={query.page + 1 >= pages}
-            onClick={() => setQuery({ ...query, page: query.page + 1 })}
-          >
-            Next
-          </SecondaryButton>
-        </nav>
-      )}
+      <Pager page={query.page} pages={pages} onPage={(page) => setQuery({ ...query, page })} />
     </>
   );
 }

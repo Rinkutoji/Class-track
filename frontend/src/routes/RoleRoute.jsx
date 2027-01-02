@@ -4,5 +4,5 @@ import ForbiddenPage from '../pages/ForbiddenPage.jsx';
 
 export default function RoleRoute({ role }) {
   const { user } = useAuth();
-  return user.account.role === role ? <Outlet /> : <ForbiddenPage />;
+  return [role].flat().includes(user.account.role) ? <Outlet /> : <ForbiddenPage />;
 }

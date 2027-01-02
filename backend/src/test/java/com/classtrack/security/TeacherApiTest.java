@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -179,8 +180,12 @@ class TeacherApiTest {
         long a = number(sheet, "$.data.rows[0].enrollmentId");
         long b = number(sheet, "$.data.rows[1].enrollmentId");
 
-        send(HttpMethod.PUT, url, teacherToken, entries(a, "11", null)).andExpect(status().isBadRequest());
-        send(HttpMethod.PUT, url, teacherToken, entries(a, "-1", null)).andExpect(status().isBadRequest());
+        send(HttpMethod.PUT, url, teacherToken, entries(a, "11", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value(containsString("above the maximum")));
+        send(HttpMethod.PUT, url, teacherToken, entries(a, "-1", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
         // The second student is left blank: no score is stored and none is read as zero.
         send(HttpMethod.PUT, url, teacherToken,
                 "{\"entries\":[{\"enrollmentId\":%d,\"score\":8},{\"enrollmentId\":%d,\"score\":null}]}"
@@ -191,7 +196,9 @@ class TeacherApiTest {
 
         // Saving from a screen that has not seen the stored score is refused.
         send(HttpMethod.PUT, url, teacherToken, entries(a, "9", null)).andExpect(status().isConflict());
-        send(HttpMethod.PUT, url, teacherToken, entries(a, "null", 0)).andExpect(status().isBadRequest());
+        send(HttpMethod.PUT, url, teacherToken, entries(a, "null", 0))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value(containsString("cannot be blanked")));
         send(HttpMethod.PUT, url, teacherToken, entries(a, "9.5", 0)).andExpect(status().isOk());
 
         String history = send(HttpMethod.GET, "/api/v1/assessments/" + assessment + "/score-history",
@@ -216,7 +223,9 @@ class TeacherApiTest {
         AcademicYear year = years.findById(schoolClass.getAcademicYear().getId()).orElseThrow();
         year.setStatus(AcademicYearStatus.CLOSED);
         years.save(year);
-        send(HttpMethod.PUT, url, teacherToken, entries(b, "5", null)).andExpect(status().isBadRequest());
+        send(HttpMethod.PUT, url, teacherToken, entries(b, "5", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value(containsString("is closed")));
     }
 
     private long addSubject(String token) throws Exception {

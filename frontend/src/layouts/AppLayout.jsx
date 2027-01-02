@@ -6,18 +6,32 @@ import { ROLES, ROLE_LABELS } from '../constants/roles.js';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { errorMessage } from '../utils/errors.js';
 
-const ADMIN_LINKS = [
-  ['/admin', 'Home'],
-  ['/admin/years', 'Academic years'],
-  ['/admin/classes', 'Classes'],
-  ['/admin/teachers', 'Teachers'],
-  ['/admin/students', 'Students'],
-];
+const NAVIGATION = {
+  [ROLES.ADMIN]: {
+    label: 'Administration',
+    links: [
+      ['/admin', 'Home'],
+      ['/admin/years', 'Academic years'],
+      ['/admin/classes', 'Classes'],
+      ['/admin/teachers', 'Teachers'],
+      ['/admin/students', 'Students'],
+      ['/subjects', 'Subjects'],
+    ],
+  },
+  [ROLES.TEACHER]: {
+    label: 'Teaching',
+    links: [
+      ['/teacher', 'My classes'],
+      ['/subjects', 'Subjects'],
+    ],
+  },
+};
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const [error, setError] = useState(null);
   const [leaving, setLeaving] = useState(false);
+  const navigation = NAVIGATION[user.account.role];
 
   async function signOut() {
     setError(null);
@@ -58,14 +72,14 @@ export default function AppLayout() {
           </div>
         </div>
       </header>
-      {user.account.role === ROLES.ADMIN && (
-        <nav aria-label="Administration" className="border-b border-slate-200 bg-white">
+      {navigation && (
+        <nav aria-label={navigation.label} className="border-b border-slate-200 bg-white">
           <ul className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4">
-            {ADMIN_LINKS.map(([to, label]) => (
+            {navigation.links.map(([to, label]) => (
               <li key={to}>
                 <NavLink
                   to={to}
-                  end={to === '/admin'}
+                  end={to === '/admin' || to === '/teacher'}
                   className={({ isActive }) =>
                     `flex min-h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap ${
                       isActive ? 'border-brand font-medium text-brand' : 'border-transparent text-slate-600 hover:text-navy'
